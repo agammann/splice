@@ -79,7 +79,30 @@ function build(oldPath,newPath,notePath) {
 }
 function receipt(rows){return rows.map(r=>r.map(q).join(',')).join('\n')+'\n'}
 function run(oldPath,newPath,notePath,outPath){let rows=build(oldPath,newPath,notePath);require('./safe-output').writeNewFiles([[outPath,receipt(rows)]]);return rows}
-if(require.main===module){try{if(process.argv.length!==6) throw Error('usage: node splice.js OLD.otio NEW.otio NOTES.csv RECEIPT.csv'); run(...process.argv.slice(2))}catch(e){console.error(e.message);process.exitCode=1}} module.exports={run,build,receipt,timeline};
+function summary(rows) {
+  const notes = rows.slice(1);
+  const mapped = notes.filter(row => row[3] === 'mapped').length;
+  return `${mapped} mapped, ${notes.length - mapped} unresolved`;
+}
+function reportUnresolved(rows) {
+  const reasons = {
+    deleted_or_unresolved: 'No matching source range in the revised cut',
+    ambiguous: 'Multiple matching times in the revised cut',
+    old_gap_or_outside: 'Time falls in a gap or outside the original cut'
+  };
+  for (const [id, , , status] of rows.slice(1)) {
+    if (status !== 'mapped') console.error(`Note ${JSON.stringify(id)}: ${reasons[status]} (${status})`);
+  }
+}
+if (require.main === module) {
+  try {
+    if(process.argv.length!==6) throw Error('usage: node splice.js OLD.otio NEW.otio NOTES.csv RECEIPT.csv');
+    const rows=run(...process.argv.slice(2));
+    reportUnresolved(rows);
+    console.log(`Wrote ${process.argv[5]}: ${summary(rows)}`);
+  } catch (e) { console.error(e.message); process.exitCode = 1; }
+}
+module.exports={run,build,receipt,timeline,summary,reportUnresolved};
 
 
 

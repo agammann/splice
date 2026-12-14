@@ -4,3 +4,17 @@ test('receipt cannot overwrite any input or existing output',()=>{for(let name o
 test('EDL output cannot collide with inputs, receipt, or existing file',()=>{for(let target of [...inputs,'receipt.csv','existing']){let d=fixture();if(target==='existing')fs.writeFileSync(path.join(d,target),'original');let before=target==='receipt.csv'?null:fs.readFileSync(path.join(d,target));let r=cli(d,'edl.js',[...inputs,'receipt.csv',target==='receipt.csv'?'./receipt.csv':target,'24','0']);assert.notEqual(r.status,0);assert.equal(fs.existsSync(path.join(d,'receipt.csv')),false);if(before)assert.deepEqual(fs.readFileSync(path.join(d,target)),before)}});
 test('invalid EDL fails before either output is created',()=>{let d=fixture();fs.writeFileSync(path.join(d,'notes.csv'),'id,seconds,text\na,0.01,off frame\n');let r=cli(d,'edl.js',[...inputs,'receipt.csv','markers.edl','24','0']);assert.notEqual(r.status,0);assert.match(r.stderr,/frame aligned/);assert.equal(fs.existsSync(path.join(d,'receipt.csv')),false);assert.equal(fs.existsSync(path.join(d,'markers.edl')),false)});
 test('existing EDL causes reserved receipt rollback',()=>{let d=fixture();fs.writeFileSync(path.join(d,'markers.edl'),'untouched');let r=cli(d,'edl.js',[...inputs,'receipt.csv','markers.edl','24','0']);assert.notEqual(r.status,0);assert.equal(fs.readFileSync(path.join(d,'markers.edl'),'utf8'),'untouched');assert.equal(fs.existsSync(path.join(d,'receipt.csv')),false)});
+
+test('both saves count only note rows and report success once', () => {
+  for (const script of ['splice.js', 'edl.js']) {
+    const d = fixture();
+    const args = [...inputs, 'receipt.csv'];
+    if (script === 'edl.js') args.push('markers.edl', '24', '86400');
+    const saved = cli(d, script, args);
+    assert.equal(saved.status, 0);
+    assert.match(saved.stderr, /Note "n3": No matching source range.*deleted_or_unresolved/);
+    assert.doesNotMatch(saved.stderr, /"n1"|"n2"/);
+    assert.match(saved.stdout, /receipt.csv.*2 mapped, 1 unresolved/);
+    assert.equal(cli(d, script, args).stdout, '');
+  }
+});

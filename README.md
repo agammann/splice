@@ -8,13 +8,20 @@ Requires Node.js 18 or newer. No packages need installing.
 
 ```sh
 node splice.js examples/old.otio examples/new.otio examples/notes.csv receipt.csv
+```
+
+Expect `Wrote receipt.csv: 2 mapped, 1 unresolved`. In `receipt.csv`, note `n1` moves from **0.5 s to 2.5 s** (`5/2` in `new_seconds`). Note `n3` stays in the receipt as `deleted_or_unresolved` because the revised cut has no matching source range.
+
+You can also export markers and run the tests.
+
+```sh
 node edl.js examples/old.otio examples/new.otio examples/notes.csv edl-receipt.csv markers.edl 24 86400
 node --test
 ```
 
 Choose unused output names for each run. The EDL command validates both outputs before creating them and cleans up its new files if creation fails. Input notes use UTF-8 CSV columns `id,seconds,text`, unique IDs, and nonnegative decimal seconds measured from timeline start. The notes and timelines accept an optional leading UTF-8 BOM.
 
-The `old_seconds` column keeps the original decimal text. Source seconds, new seconds and candidates use exact rational seconds (`numerator/denominator`). Clip ranges are half-open, so a cut boundary belongs to the following clip. `mapped` means one matching source range. `ambiguous` includes all candidates. `deleted_or_unresolved` means there was no match, and `old_gap_or_outside` means the original time did not identify a clip. The bundled sample maps two notes and flags the removed shot. After saving, both commands print unresolved IDs and reasons on stderr. For example, note `n3` has no matching source range in the revised cut.
+The `old_seconds` column keeps the original decimal text. Source seconds, new seconds and candidates use exact rational seconds (`numerator/denominator`). Clip ranges are half-open, so a cut boundary belongs to the following clip. `mapped` means one matching source range. `ambiguous` includes all candidates. `deleted_or_unresolved` means there was no match, and `old_gap_or_outside` means the original time did not identify a clip. After saving, both commands print unresolved IDs and reasons on stderr.
 
 Receipt cells that begin with a tab, carriage return, newline, or a formula marker (`=`, `+`, `-`, or `@`, including after whitespace) are prefixed with an apostrophe to reduce spreadsheet formula interpretation. This changes those values in the CSV; the rows returned by the library and the marker EDL retain the original values. Spreadsheet behavior varies by application and import method.
 

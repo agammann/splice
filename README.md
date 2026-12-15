@@ -12,6 +12,8 @@ node splice.js examples/old.otio examples/new.otio examples/notes.csv receipt.cs
 
 Expect `Wrote receipt.csv: 2 mapped, 1 unresolved`. The terminal also shows the first note that changed time, `Note "n1" moved from 0.5 s to 2.5 s`. The receipt keeps the exact value `5/2` in `new_seconds`. Note `n3` stays in the receipt as `deleted_or_unresolved` because the revised cut has no matching source range.
 
+Check the original cut at 3.5 s to decide whether `n3` still applies.
+
 You can also export markers and run the tests.
 
 ```sh

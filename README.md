@@ -10,7 +10,7 @@ Requires Node.js 18 or newer. No packages need installing.
 node splice.js examples/old.otio examples/new.otio examples/notes.csv receipt.csv
 ```
 
-Expect `Wrote receipt.csv: 2 mapped, 1 unresolved`. In `receipt.csv`, note `n1` moves from **0.5 s to 2.5 s** (`5/2` in `new_seconds`). Note `n3` stays in the receipt as `deleted_or_unresolved` because the revised cut has no matching source range.
+Expect `Wrote receipt.csv: 2 mapped, 1 unresolved`. The terminal also shows the first note that changed time, `Note "n1" moved from 0.5 s to 2.5 s`. The receipt keeps the exact value `5/2` in `new_seconds`. Note `n3` stays in the receipt as `deleted_or_unresolved` because the revised cut has no matching source range.
 
 You can also export markers and run the tests.
 

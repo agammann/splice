@@ -45,6 +45,13 @@ test('accepts a leading UTF-8 BOM on timelines and notes', () => {
   assert.equal(rows[1][6], '1/2');
 });
 
+test('summary skips unchanged and unresolved notes before the first move', () => {
+  const {build, summary} = require('../splice');
+  const [header, moved, same, missing] = build('examples/old.otio', 'examples/new.otio', 'examples/notes.csv');
+  assert.equal(summary([header, same, missing]), '1 mapped, 1 unresolved');
+  assert.equal(summary([header, same, missing, moved]), '2 mapped, 1 unresolved\nNote "n1" moved from 0.5 s to 2.5 s');
+});
+
 test('rejects a single quoted cell in place of the three-column header', () => {
   const args = setup([clip('a',0,24)], [clip('a',0,24)], '"id,seconds,text"\na,0.5,Check cut\n');
   assert.throws(() => run(...args), /CSV header/);

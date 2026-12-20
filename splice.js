@@ -79,6 +79,11 @@ function build(oldPath,newPath,notePath) {
 }
 function receipt(rows){return rows.map(r=>r.map(q).join(',')).join('\n')+'\n'}
 function run(oldPath,newPath,notePath,outPath){let rows=build(oldPath,newPath,notePath);require('./safe-output').writeNewFiles([[outPath,receipt(rows)]]);return rows}
+function displaySeconds(seconds) {
+  const [n, d] = seconds.split('/').map(Number);
+  const decimal = String(n / d);
+  return /^\d+(\.\d+)?$/.test(decimal) && fmt(parseDecimal(decimal)) === seconds ? decimal : seconds;
+}
 function summary(rows) {
   const notes = rows.slice(1);
   const mapped = notes.filter(row => row[3] === 'mapped').length;
@@ -86,10 +91,7 @@ function summary(rows) {
   const moved = notes.find(row => row[3] === 'mapped' && fmt(parseDecimal(row[1])) !== row[6]);
   if (!moved) return counts;
   const [id, oldSeconds, , , , , newSeconds] = moved;
-  const [n, d] = newSeconds.split('/').map(Number);
-  const decimal = String(n / d);
-  const display = /^\d+(\.\d+)?$/.test(decimal) && fmt(parseDecimal(decimal)) === newSeconds ? decimal : newSeconds;
-  return `${counts}\nNote ${JSON.stringify(id)} moved from ${oldSeconds} s to ${display} s`;
+  return `${counts}\nNote ${JSON.stringify(id)} moved from ${oldSeconds} s to ${displaySeconds(newSeconds)} s`;
 }
 function reportUnresolved(rows) {
   const reasons = {
@@ -97,8 +99,10 @@ function reportUnresolved(rows) {
     ambiguous: 'Multiple matching times in the revised cut',
     old_gap_or_outside: 'Time falls in a gap or outside the original cut'
   };
-  for (const [id, , , status] of rows.slice(1)) {
-    if (status !== 'mapped') console.error(`Note ${JSON.stringify(id)}: ${reasons[status]} (${status})`);
+  for (const [id, , , status, , , , candidates] of rows.slice(1)) {
+    if (status === 'mapped') continue;
+    const times = status === 'ambiguous' ? ': ' + candidates.split(';').map(t => displaySeconds(t) + ' s').join(', ') : '';
+    console.error(`Note ${JSON.stringify(id)}: ${reasons[status]} (${status})${times}`);
   }
 }
 if (require.main === module) {

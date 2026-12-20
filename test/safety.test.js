@@ -18,3 +18,20 @@ test('both saves count only note rows and report success once', () => {
     assert.equal(cli(d, script, args).stdout, '');
   }
 });
+
+test('both CLIs list ambiguous times and keep exact receipt candidates', () => {
+  for (const script of ['splice.js', 'edl.js']) {
+    const d = fixture();
+    const file = path.join(d, 'new.otio');
+    const cut = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const clips = cut.tracks.children[0].children;
+    clips.push(clips[2]);
+    fs.writeFileSync(file, JSON.stringify(cut));
+    const args = [...inputs, 'receipt.csv'];
+    if (script === 'edl.js') args.push('markers.edl', '24', '86400');
+    const saved = cli(d, script, args);
+    assert.equal(saved.status, 0);
+    assert.match(saved.stderr, /Note "n1": .*ambiguous.*2\.5 s, 3\.5 s/);
+    assert.match(fs.readFileSync(path.join(d, 'receipt.csv'), 'utf8'), /"ambiguous".*"","5\/2;7\/2"/);
+  }
+});

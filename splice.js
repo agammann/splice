@@ -1,9 +1,59 @@
 const fs = require('node:fs');
-function rat(n,d=1n){n=BigInt(n); d=BigInt(d); if(d<=0n) throw Error('invalid denominator'); let a=n<0n?-n:n, b=d; while(b){let t=a%b;a=b;b=t} return [n/a,d/a]}
-function parseDecimal(s){if(!/^-?\d+(\.\d+)?$/.test(s)) throw Error('unsupported numeric time'); let [a,b='']=s.split('.'); return rat(BigInt(a+b),10n**BigInt(b.length))}
-function parse(x){if(!Number.isFinite(x)) throw Error('invalid time'); return parseDecimal(String(x))}
-function add(a,b){return rat(a[0]*b[1]+b[0]*a[1],a[1]*b[1])} function sub(a,b){return rat(a[0]*b[1]-b[0]*a[1],a[1]*b[1])} function div(a,b){return rat(a[0]*b[1],a[1]*b[0])} function cmp(a,b){let x=a[0]*b[1]-b[0]*a[1]; return x<0n?-1:x>0n?1:0} function fmt(a){return `${a[0]}/${a[1]}`}
-function time(t){if(!t || t.OTIO_SCHEMA!=='RationalTime.1' || !(t.rate>0)) throw Error('invalid RationalTime'); return div(parse(t.value),parse(t.rate))}
+
+function rat(n, d = 1n) {
+  n = BigInt(n);
+  d = BigInt(d);
+  if (d <= 0n) throw Error('invalid denominator');
+
+  let a = n < 0n ? -n : n;
+  let b = d;
+  while (b) {
+    const remainder = a % b;
+    a = b;
+    b = remainder;
+  }
+  return [n / a, d / a];
+}
+
+function parseDecimal(s) {
+  if (!/^-?\d+(\.\d+)?$/.test(s)) throw Error('unsupported numeric time');
+  const [whole, fraction = ''] = s.split('.');
+  return rat(BigInt(whole + fraction), 10n ** BigInt(fraction.length));
+}
+
+function parse(x) {
+  if (!Number.isFinite(x)) throw Error('invalid time');
+  return parseDecimal(String(x));
+}
+
+function add(a, b) {
+  return rat(a[0] * b[1] + b[0] * a[1], a[1] * b[1]);
+}
+
+function sub(a, b) {
+  return rat(a[0] * b[1] - b[0] * a[1], a[1] * b[1]);
+}
+
+function div(a, b) {
+  return rat(a[0] * b[1], a[1] * b[0]);
+}
+
+function cmp(a, b) {
+  const difference = a[0] * b[1] - b[0] * a[1];
+  return difference < 0n ? -1 : difference > 0n ? 1 : 0;
+}
+
+function fmt(a) {
+  return `${a[0]}/${a[1]}`;
+}
+
+function time(t) {
+  if (!t || t.OTIO_SCHEMA !== 'RationalTime.1' || !(t.rate > 0)) {
+    throw Error('invalid RationalTime');
+  }
+  return div(parse(t.value), parse(t.rate));
+}
+
 function readText(path) {
   return fs.readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
 }
@@ -50,8 +100,53 @@ function timeline(path) {
   }
   return clips;
 }
-function csv(text){let rows=[],row=[],field='',quote=false; for(let i=0;i<text.length;i++){let c=text[i]; if(quote){if(c==='"'&&text[i+1]==='"'){field+='"';i++}else if(c==='"') quote=false; else field+=c}else if(c==='"'&&field==='') quote=true; else if(c===','){row.push(field);field=''} else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}else field+=c} if(quote) throw Error('unclosed CSV quote'); if(field||row.length){row.push(field);rows.push(row)} return rows}
-function q(x){let s=String(x); if(/^[\t\r\n]|^\s*[=+\-@]/u.test(s)) s="'"+s; return '"'+s.replace(/"/g,'""')+'"'}
+
+function csv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') {
+        quoted = false;
+      } else {
+        field += c;
+      }
+    } else if (c === '"' && field === '') {
+      quoted = true;
+    } else if (c === ',') {
+      row.push(field);
+      field = '';
+    } else if (c === '\n') {
+      row.push(field.replace(/\r$/, ''));
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += c;
+    }
+  }
+
+  if (quoted) throw Error('unclosed CSV quote');
+  if (field || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
+
+function quoteField(value) {
+  let s = String(value);
+  if (/^[\t\r\n]|^\s*[=+\-@]/u.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
 function build(oldPath,newPath,notePath) {
   const old = timeline(oldPath), next = timeline(newPath), rows = csv(readText(notePath));
   const header = rows.shift();
@@ -63,13 +158,16 @@ function build(oldPath,newPath,notePath) {
     seen.add(row[0]);
     if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(row[1])) throw Error('invalid note seconds');
     const t = parseDecimal(row[1]);
-    if (cmp(t, rat(0)) < 0) throw Error('negative note time');
-    const source = old.filter(clip => cmp(t, clip.pos) >= 0 && cmp(t, add(clip.pos, sub(clip.end, clip.start))) < 0);
-    if (source.length !== 1) {
+    const clip = old.find(item => {
+      if (cmp(t, item.pos) < 0) return false;
+      const duration = sub(item.end, item.start);
+      return cmp(t, add(item.pos, duration)) < 0;
+    });
+    if (!clip) {
       output.push([...row,'old_gap_or_outside','','','','']);
       continue;
     }
-    const clip = source[0], sourceTime = add(clip.start, sub(t, clip.pos));
+    const sourceTime = add(clip.start, sub(t, clip.pos));
     const matches = next.filter(item => item.id === clip.id && cmp(sourceTime, item.start) >= 0 && cmp(sourceTime, item.end) < 0)
       .map(item => add(item.pos, sub(sourceTime, item.start)));
     const status = matches.length === 1 ? 'mapped' : matches.length ? 'ambiguous' : 'deleted_or_unresolved';
@@ -77,7 +175,11 @@ function build(oldPath,newPath,notePath) {
   }
   return output;
 }
-function receipt(rows){return rows.map(r=>r.map(q).join(',')).join('\n')+'\n'}
+
+function receipt(rows) {
+  return rows.map(row => row.map(quoteField).join(',')).join('\n') + '\n';
+}
+
 function run(oldPath,newPath,notePath,outPath){let rows=build(oldPath,newPath,notePath);require('./safe-output').writeNewFiles([[outPath,receipt(rows)]]);return rows}
 function displaySeconds(seconds) {
   const [n, d] = seconds.split('/').map(Number);

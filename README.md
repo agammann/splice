@@ -4,6 +4,8 @@ Splice transfers point-in-time review notes between two local OpenTimelineIO JSO
 
 [Compare the notes across two cuts](examples/example.receipt.csv). **“Check lighting” moves from 0.5 s to 2.5 s**. “Review removed shot” stays in the receipt for a human decision and drops out of the [exported markers](examples/markers.edl).
 
+**[Move notes between cuts](https://project-demos.alx21.chatgpt.site/splice/)** · [Demo source](https://github.com/agammann/splice/blob/main/docs/try-it.html)
+
 ## Try it
 
 Requires Node.js 18 or newer. No packages need installing.
@@ -40,8 +42,6 @@ The optional EDL targets DaVinci Resolve's timeline-marker import. Set FPS to 24
 Splice parses its supported OTIO JSON subset directly. Related projects include [FreeFrame](https://github.com/Techiebutler/freeframe), [OpenTimelineIO](https://github.com/AcademySoftwareFoundation/OpenTimelineIO), [ResolveConformTools](https://github.com/polisvfx/ResolveConformTools) and [Matchbox](https://www.thecargocult.nz/products/matchbox/).
 
 MIT licensed; see LICENSE.
-
-**[Move notes between cuts](https://project-demos.alx21.chatgpt.site/splice/)** · [Demo source](https://github.com/agammann/splice/blob/main/docs/try-it.html)
 
 
 

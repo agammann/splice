@@ -23,7 +23,12 @@ function parseDecimal(s) {
 
 function parse(x) {
   if (!Number.isFinite(x)) throw Error('invalid time');
-  return parseDecimal(String(x));
+  const [mantissa, exponent] = String(x).split('e');
+  const value = parseDecimal(mantissa);
+  if (exponent === undefined) return value;
+  const [n, d] = value;
+  const shift = BigInt(exponent);
+  return shift < 0n ? rat(n, d * 10n ** (-shift)) : rat(n * 10n ** shift, d);
 }
 
 function add(a, b) {

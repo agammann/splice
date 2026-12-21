@@ -10,6 +10,12 @@ test('decimal note just before a cut stays with the preceding clip',()=>{let r=r
 test('track and stack trims rejected in either cut before mapping boundary notes',()=>{for(const side of [0,1])for(const level of ['track','stack']){let args=setup([clip('a',0,48)],[clip('a',0,48)],'id,seconds,text\nx,0.5,inside trimmed range\ny,1.5,outside trimmed range\n');let t=JSON.parse(fs.readFileSync(args[side],'utf8'));let trim={OTIO_SCHEMA:'TimeRange.1',start_time:rt(24),duration:rt(24)};if(level==='track')t.tracks.children[0].source_range=trim;else t.tracks.source_range=trim;fs.writeFileSync(args[side],JSON.stringify(t));assert.throws(()=>run(...args),/track and stack trims unsupported/);assert.equal(fs.existsSync(args[3]),false)}});
 test('explicit null composition ranges remain supported with exact half-open boundaries',()=>{let args=setup([clip('a',0,24),clip('b',0,24)],[clip('a',0,24),clip('b',0,24)],'id,seconds,text\na,0.5,inside\nb,1,cut\nc,2,end\n');for(let i of [0,1]){let t=JSON.parse(fs.readFileSync(args[i],'utf8'));t.tracks.source_range=null;t.tracks.children[0].source_range=null;fs.writeFileSync(args[i],JSON.stringify(t))}let r=run(...args);assert.equal(r[1][4],'a');assert.equal(r[2][4],'b');assert.equal(r[3][3],'old_gap_or_outside')});
 
+test('small decimal OTIO times retain exact source seconds', () => {
+  const cut = [clip('a', 0.0000001, 24)];
+  const rows = run(...setup(cut, cut, 'id,seconds,text\nx,0,first\n'));
+  assert.deepEqual(rows[1].slice(5,7), ['1/240000000', '0/1']);
+});
+
 test('uses the active OTIO media reference and supports legacy references', () => {
   const modern = clip('unused-edit-name', 0, 24);
   modern.media_references = {

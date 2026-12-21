@@ -35,3 +35,46 @@ test('both CLIs list ambiguous times and keep exact receipt candidates', () => {
     assert.match(fs.readFileSync(path.join(d, 'receipt.csv'), 'utf8'), /"ambiguous".*"","5\/2;7\/2"/);
   }
 });
+
+test('malformed CSV quotes stop both exports before creating files', () => {
+  for (const row of ['n,"0".5,example', 'n,0.5,exam"ple', 'n,0.5,"note"extra', 'n,0.5,"open']) {
+    const d = fixture();
+    const notes = path.join(d, 'notes.csv');
+    const original = 'id,seconds,text\nok,1.5,Trim pause\n' + row;
+    fs.writeFileSync(notes, original);
+    for (const script of ['splice.js', 'edl.js']) {
+      const args = [...inputs, 'receipt.csv'];
+      if (script === 'edl.js') args.push('markers.edl', '24', '86400');
+      const result = cli(d, script, args);
+      assert.equal(result.status, 1, row);
+      assert.match(result.stderr, /CSV/);
+      assert.equal(result.stdout, '');
+      assert.equal(fs.existsSync(path.join(d, 'receipt.csv')), false);
+      assert.equal(fs.existsSync(path.join(d, 'markers.edl')), false);
+      assert.equal(fs.readFileSync(notes, 'utf8'), original);
+    }
+  }
+});
+
+test('quoted notes retain trailing CR, escaped quotes and embedded line breaks', () => {
+  const d = fixture();
+  const notes = path.join(d, 'notes.csv');
+  const original = 'id,seconds,text\r\nn,"0.5","example\r"\nm,1.5,"Check, ""here""\r\nagain"\r\nlast,0,""';
+  fs.writeFileSync(notes, original);
+  const rows = require('../splice').run(...inputs.map(name => path.join(d, name)), path.join(d, 'out.csv'));
+  assert.deepEqual(rows[1].slice(0, 4), ['n', '0.5', 'example\r', 'mapped']);
+  assert.equal(rows[2][2], 'Check, "here"\r\nagain');
+  assert.equal(rows[3][2], '');
+  assert.ok(fs.readFileSync(path.join(d, 'out.csv'), 'utf8').includes('"example\r"'));
+  assert.equal(fs.readFileSync(notes, 'utf8'), original);
+});
+
+test('a trailing CR inside a quoted note prevents printable ASCII marker export', () => {
+  const d = fixture();
+  fs.writeFileSync(path.join(d, 'notes.csv'), 'id,seconds,text\nn,0.5,"example\r"\n');
+  const result = cli(d, 'edl.js', [...inputs, 'receipt.csv', 'markers.edl', '24', '86400']);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /printable ASCII/);
+  assert.equal(fs.existsSync(path.join(d, 'receipt.csv')), false);
+  assert.equal(fs.existsSync(path.join(d, 'markers.edl')), false);
+});

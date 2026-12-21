@@ -105,36 +105,40 @@ function csv(text) {
   const rows = [];
   let row = [];
   let field = '';
-  let quoted = false;
+  let state = 'unquoted';
 
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if (quoted) {
+    if (state === 'quoted') {
       if (c === '"' && text[i + 1] === '"') {
         field += '"';
         i++;
       } else if (c === '"') {
-        quoted = false;
+        state = 'closed';
       } else {
         field += c;
       }
-    } else if (c === '"' && field === '') {
-      quoted = true;
-    } else if (c === ',') {
+    } else if (c === ',' || c === '\n' || (c === '\r' && text[i + 1] === '\n')) {
       row.push(field);
       field = '';
-    } else if (c === '\n') {
-      row.push(field.replace(/\r$/, ''));
-      rows.push(row);
-      row = [];
-      field = '';
+      state = 'unquoted';
+      if (c !== ',') {
+        if (c === '\r') i++;
+        rows.push(row);
+        row = [];
+      }
+    } else if (state === 'closed') {
+      throw Error('unexpected character after closing CSV quote');
+    } else if (c === '"') {
+      if (field) throw Error('unexpected quote in unquoted CSV field');
+      state = 'quoted';
     } else {
       field += c;
     }
   }
 
-  if (quoted) throw Error('unclosed CSV quote');
-  if (field || row.length) {
+  if (state === 'quoted') throw Error('unclosed CSV quote');
+  if (field || row.length || state === 'closed') {
     row.push(field);
     rows.push(row);
   }

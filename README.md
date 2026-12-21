@@ -18,7 +18,7 @@ Expect `Wrote receipt.csv: 2 mapped, 1 unresolved`. The receipt keeps the exact 
 
 Check the original cut at 3.5 s to decide whether `n3` still applies.
 
-You can also export markers and run the tests.
+To export markers, every uniquely mapped note must land on a whole frame at the chosen frame rate. If any falls between frames, `edl.js` writes neither file. Use `splice.js` above to get the receipt alone.
 
 ```sh
 node edl.js examples/old.otio examples/new.otio examples/notes.csv edl-receipt.csv markers.edl 24 86400
@@ -35,14 +35,10 @@ Receipt cells that begin with a tab, carriage return, newline, or a formula mark
 
 Only one flat video track, explicit clip and gap source ranges, and external media references with identical `target_url` strings are supported. When a clip has a media reference map, Splice reads the entry selected by `active_media_reference_key`. Earlier single-reference inputs remain supported. Track or stack trims, effects or retiming, transitions, nested compositions and multiple tracks are outside the supported subset. Renames, proxy substitutions, duplicate filenames and shifted source origins require manual reconciliation. Frame rates are interpreted as decimal rational values in OTIO JSON. Drop-frame timecode, precision beyond JSON's numeric representation and note ranges are unsupported. [OpenTimelineIO Clip reference handling](https://github.com/AcademySoftwareFoundation/OpenTimelineIO/blob/v0.18.1/src/opentimelineio/clip.cpp)
 
-The optional EDL targets DaVinci Resolve's timeline-marker import. Set FPS to 24, 25, or 30 non-drop frames and START_FRAME to the revised timeline's start timecode in frames. At 24 fps, 86400 means 01:00:00:00. The file includes only uniquely mapped, exactly frame-aligned notes. Other notes stay in the receipt. The command rejects fractional frames, unsupported rates, non-ASCII marker text, more than 999 markers and timecodes outside 24 hours. Parser tests cover the generated frame numbers. **Actual Resolve import and marker text compatibility remain unverified.** Inspect imported markers before use. Splice covers video cut metadata and notes. AAF, visual matching, complex retiming, audio and editor integration are outside its scope. Back up work and verify the receipt against the edit.
+The optional EDL targets DaVinci Resolve's timeline-marker import. Set FPS to 24, 25, or 30 non-drop frames and START_FRAME to the revised timeline's start timecode in frames. At 24 fps, 86400 means 01:00:00:00. The file includes only uniquely mapped, exactly frame-aligned notes. Unresolved notes stay in the receipt. The command rejects fractional frames, unsupported rates, non-ASCII marker text, more than 999 markers and timecodes outside 24 hours. Parser tests cover the generated frame numbers. **Actual Resolve import and marker text compatibility remain unverified.** Inspect imported markers before use. Splice covers video cut metadata and notes. AAF, visual matching, complex retiming, audio and editor integration are outside its scope. Back up work and verify the receipt against the edit.
 
 ## Context
 
 Splice parses its supported OTIO JSON subset directly. Related projects include [FreeFrame](https://github.com/Techiebutler/freeframe), [OpenTimelineIO](https://github.com/AcademySoftwareFoundation/OpenTimelineIO), [ResolveConformTools](https://github.com/polisvfx/ResolveConformTools) and [Matchbox](https://www.thecargocult.nz/products/matchbox/).
 
 MIT licensed; see LICENSE.
-
-
-
-

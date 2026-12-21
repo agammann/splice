@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Splice · Transfer review notes</title>
+<!-- Mapping and time conversions adapted from splice.js and edl.js
+MIT License
+
+Copyright (c) 2026 Splice contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-->
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1d2523;--line:#c8cbc2;--dim:#515c57;--paper:#faf9f4;--red:#b5381f;--mono:'Courier New',monospace}
+body{background:var(--paper);color:var(--ink);font:17px/1.45 Arial,sans-serif;margin:0}
+header,main,footer{width:min(1140px,93%);margin:auto}
+header,footer,.brand,nav,.line,.tools,.facts,.title{display:flex;align-items:center;gap:12px}
+header,footer,.line,.title{justify-content:space-between}
+header{border-bottom:2px solid;padding:18px 0}
+.brand{font:bold 30px Georgia,serif;letter-spacing:-1px;gap:9px}
+.brand svg{fill:var(--red);width:30px}
+button,select{font:inherit;color:inherit;cursor:pointer;background:transparent;border:1px solid #969e98;border-radius:5px;padding:9px 15px;font-size:16px}
+button:hover,select:hover{background:#eeeee6}
+:focus-visible{outline:3px solid #005ab9;outline-offset:3px}
+a{color:inherit;text-underline-offset:4px}a:hover{color:var(--red)}
+h1,h2,p{margin:0}
+.title{margin:30px 0 22px;flex-wrap:wrap}
+h1{font:normal 44px Georgia,serif;letter-spacing:-1.7px}
+h2{font-size:21px;letter-spacing:-.6px}
+label,.sub,footer{font-size:15px;color:var(--dim)}
+select{background:#fffefa;color:var(--ink);font-weight:bold;margin-left:6px}
+.work,.bottom{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(330px,1fr);gap:30px}
+.timeline{min-width:0;border:1px solid var(--line);background:#f0efe8;border-radius:7px;padding:20px 30px}
+.ruler,.track{display:flex;position:relative}
+.ruler{height:32px;background:repeating-linear-gradient(90deg,#b7bbb0 0 1px,transparent 1px var(--unit)) left bottom/100% 9px no-repeat}
+.ruler span{position:absolute;font:14px var(--mono);color:var(--dim);transform:translateX(-50%)}
+.track{height:72px;background:#e5e4dc}
+.name,.label,.flag{font:bold 14px/1.35 var(--mono);text-transform:uppercase;letter-spacing:1px}
+.name{margin:12px 0 6px;display:flex;justify-content:space-between}
+.name span{color:var(--dim);letter-spacing:0;text-transform:none;font-weight:normal}
+.clip{border-right:2px solid #f0efe8;padding:7px 0;text-align:center;font:bold 16px var(--mono);overflow:hidden;white-space:nowrap}
+.A{background:#b3d8cc}.B{background:#bccce9}.C{background:#ecc8a7}
+.gap{background:repeating-linear-gradient(-45deg,#dbdbd3 0 3px,transparent 3px 7px)}
+.mark{position:absolute;bottom:5px;transform:translateX(-50%);background:var(--ink);color:white;border:0;border-radius:50%;font:bold 15px var(--mono);width:32px;height:32px;padding:0;z-index:1;box-shadow:0 0 0 2px #fff}
+.mark:hover,.mark[aria-pressed=true]{background:var(--red);z-index:2}
+.mark[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--red)}
+#paths{display:block;width:100%;height:63px;overflow:visible}
+#paths path{fill:none;stroke:#66756f;stroke-width:1.6;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+#paths .active{stroke:var(--red);stroke-width:3;stroke-dasharray:none}
+#paths .lost{stroke-dasharray:3 3}
+#after .mark{top:6px;bottom:auto}
+#after .clip{display:flex;align-items:flex-end;justify-content:center}
+.tools{margin-top:18px;gap:15px}
+.tools label{font-weight:bold;color:var(--ink)}
+input{min-width:40px;flex:1;height:32px;cursor:pointer;accent-color:var(--red)}
+output{font:bold 16px var(--mono);min-width:46px;text-align:right}
+.detail{background:#1c2926;color:#faf9f2;border-radius:7px;padding:25px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;min-width:0}
+.detail .label{color:#add9ca;text-transform:none}
+#note{font:28px Georgia,serif;overflow-wrap:anywhere;margin-top:7px}
+.facts{gap:15px;align-items:stretch}
+.fact{flex:1;min-width:0}
+.fact+.fact{padding-left:20px;border-left:1px solid #687972}
+.fact span{display:block;font-size:14px;color:#c2cec8}
+.fact strong{font: bold clamp(25px,2.2vw,32px)/1.4 var(--mono);letter-spacing:-1.5px}
+#newTime{color:#ffb397}
+#reason{font-size:16px;overflow-wrap:anywhere}
+.detail button{color:white;border-color:#72837e;font:bold 16px var(--mono);padding:9px 12px}
+.detail button:hover{background:#374944}
+button:disabled{opacity:.5;cursor:default}
+.bottom{margin:32px 0}
+#rows,.events{margin-top:14px}
+.receipt{display:grid;grid-template-columns:40px minmax(125px,1fr) 92px 110px;gap:10px;align-items:center;text-align:left;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:13px 10px;min-height:61px}
+.receipt[aria-pressed=true]{background:#f4e7db;box-shadow:inset 3px 0 var(--red)}
+code,.times{font:16px var(--mono)}
+.flag{letter-spacing:0;text-transform:none;color:#206451;text-align:right}
+.miss{color:var(--red)}
+.event{border-top:1px solid var(--line);padding:11px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.event code{font-size:15px}
+summary{cursor:pointer;font-weight:bold;font-size:15px;margin-top:12px}
+pre{font:14px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);flex-wrap:wrap;padding:18px 0}
+@media(max-width:935px){
+ header,main,footer{max-width:740px}
+ .work,.bottom{grid-template-columns:1fr;gap:20px}
+ .detail{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ h1{font-size:38px}
+}
+@media(max-width:610px){
+ header,main,footer{width:92%}
+ header{padding:12px 0}.brand{font-size:26px}nav{font-size:15px}
+ .title{margin:17px 0 13px;gap:11px}
+ h1{font-size:32px;letter-spacing:-1px}
+ .title label{display:flex;justify-content:space-between;align-items:center;width:100%}
+ select{max-width:70%;padding:8px}
+ .timeline{padding:10px 18px}
+ .track{height:64px}.clip{font-size:14px;padding:5px 0}
+ .mark{width:28px;height:28px;font-size:14px;bottom:6px}
+ #paths{height:40px}
+ .name{margin:8px 0 5px}.tools{gap:8px;margin-top:10px}
+ .tools label{font-size:14px}
+ .detail{display:flex;align-items:stretch;padding:16px 18px;gap:12px}
+ #note{font-size:24px;margin-top:2px}.fact strong{font-size:clamp(22px,6.6vw,26px)}
+ .work{gap:13px}.bottom{margin:22px 0;gap:26px}
+ .receipt{grid-template-columns:26px 1fr 90px;gap:4px 6px}
+ .receipt .flag{grid-column:2;grid-row:2;text-align:left}
+ .times{text-align:right}
+ .detail button{padding:10px 8px}
+}
+</style>
+<header>
+ <div class="brand"><svg viewBox="0 0 34 28" aria-hidden="true"><path d="M0 0h21L9 28H0zm34 28H13L25 0h9z"/></svg>Splice</div>
+ <nav><a href="https://github.com/agammann/splice">GitHub</a><button id="reset">Reset</button></nav>
+</header>
+<main>
+ <div class="title">
+  <h1>Transfer review notes</h1>
+  <label>Revised cut <select id="cut">
+   <option value="example">Example cut</option>
+   <option value="restore">Restore shot C</option>
+   <option value="repeat">Repeat A1</option>
+  </select></label>
+ </div>
+ <section class="work" aria-label="Compare cuts">
+  <div class="timeline">
+   <div class="ruler" id="ruler"></div>
+   <div class="name">Original <span>4 s · 24 fps</span></div>
+   <div class="track" id="before" role="group" aria-label="Original cut"></div>
+   <svg id="paths" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+   <div class="track" id="after" role="group" aria-label="Revised cut"></div>
+   <div class="name">Revised <span id="length"></span></div>
+   <div class="tools">
+    <label for="offset">Leading gap</label>
+    <input type="range" min="0" max="24" value="0" id="offset">
+    <output id="frames" for="offset"></output>
+   </div>
+  </div>
+  <div class="detail">
+   <div><div class="label" id="id"></div><h2 id="note"></h2></div>
+   <div class="facts">
+    <div class="fact"><span>Original</span><strong id="oldTime"></strong></div>
+    <div class="fact"><span>Revised</span><strong id="newTime"></strong></div>
+   </div>
+   <p id="reason" role="status"></p>
+   <div class="line"><span>Move note</span><button id="less">−0.25 s</button><button id="more">+0.25 s</button></div>
+  </div>
+ </section>
+ <div class="bottom">
+  <section>
+   <div class="line"><h2>Note receipt</h2><span id="summary" class="sub"></span></div>
+   <div id="rows"></div>
+  </section>
+  <section>
+   <div class="line"><h2>Marker export</h2><span class="sub">EDL · 24 fps</span></div>
+   <div class="events" id="events"></div>
+   <p class="sub">Only unique matches appear here. Timecode starts at 01:00:00:00.</p>
+   <details><summary>Inspect EDL text</summary><pre id="edl"></pre></details>
+  </section>
+ </div>
+</main>
+<footer><span>Local preview using synthetic OTIO examples. A1 and A2 are the two halves of shot A. Extra edits are simulated.</span><a href="https://github.com/agammann/splice/blob/6aa262955d3eeac62291042da948163d84dde897/examples/notes.csv">Sample notes</a><a href="https://github.com/agammann/splice/blob/6aa262955d3eeac62291042da948163d84dde897/splice.js">Mapping code</a></footer>
+<script>
+const $ = id => document.getElementById(id);
+const fps = 24;
+const startFrame = 86400;
+// Flatten examples/old.otio and new.otio into exact 24 fps source ranges.
+// A1 and A2 denote the first and second seconds of the same shot-a.mov.
+function clip(label, start = 0, duration = fps) {
+  return {label, url:"shot-" + label[0].toLowerCase() + ".mov", start, duration};
+}
+const oldCut = [clip("A", 0, 48), clip("B"), clip("C")];
+const example = [clip("B"), clip("A2", 24), clip("A1")];
+let notes, selected;
+function layout(cut, pos = 0) {
+  return cut.map(item => {
+    const placed = {...item, pos};
+    pos += item.duration;
+    return placed;
+  });
+}
+function mapNote(note, original, revised) {
+  // As in splice.js, the next clip owns the boundary.
+  const source = original.find(c => note.frame >= c.pos && note.frame < c.pos + c.duration);
+  if (!source) return {...note, status:"old_gap_or_outside", matches:[]};
+  const t = source.start + note.frame - source.pos;
+  const matches = revised.filter(c => c.url === source.url && t >= c.start && t < c.start + c.duration)
+    .map(c => c.pos + t - c.start);
+  const status = matches.length === 1 ? "mapped" : matches.length ? "ambiguous" : "deleted_or_unresolved";
+  return {...note, status, matches, url:source.url, sourceFrame:t};
+}
+function rational(frame) {
+  let a = frame, b = fps;
+  while (b) [a,b] = [b,a % b];
+  return frame / a + "/" + fps / a;
+}
+const seconds = f => (f % 3 ? "≈" + (f / fps).toFixed(2) : f / fps) + " s";
+function tc(frame, fps) {
+  if (frame < 0 || frame >= fps * 86400) throw Error("timecode outside 24 hours");
+  const f = frame % fps, s = Math.floor(frame / fps) % 60;
+  const m = Math.floor(frame / (fps * 60)) % 60, h = Math.floor(frame / (fps * 3600));
+  return [h,m,s,f].map(x => String(x).padStart(2,"0")).join(":");
+}
+// All allowed edits are whole frames. Use the same one-frame events as edl.js.
+function exportMarkers(mapped) {
+  const lines = ["TITLE: SPLICE MARKERS","FCM: NON-DROP FRAME",""];
+  $("events").replaceChildren();
+  mapped.forEach((n,i) => {
+    const frame = startFrame + n.matches[0];
+    const a = tc(frame,fps), b = tc(frame+1,fps);
+    lines.push(String(i+1).padStart(3,"0") + "  AX       V     C        " + [a,b,a,b].join(" "),
+      "* ResolveColorBlue", "* FROM CLIP NAME: " + n.id + ": " + n.text, "");
+    const event = node("div", n.text, "event");
+    event.append(node("code", a));
+    $("events").append(event);
+  });
+  if (!mapped.length) $("events").textContent = "No markers";
+  $("edl").textContent = lines.join("\n");
+}
+function node(tag, text, style = "") {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = style;
+  return el;
+}
+function selectButton(n, group, text, style) {
+  const button = node("button", text, style);
+  button.setAttribute("aria-pressed", n.id === selected);
+  button.onclick = () => {
+    selected = n.id;
+    const index = [...$(group).querySelectorAll("button")].indexOf(button);
+    render();
+    $(group).querySelectorAll("button")[index].focus({preventScroll:true});
+  };
+  return button;
+}
+function drawTrack(group, clips, rows, span) {
+  const track = $(group);
+  track.replaceChildren();
+  const width = frame => frame / span * 100 + "%";
+  if (clips[0].pos) {
+    const gap = node("div", "", "gap");
+    gap.style.width = width(clips[0].pos);
+    track.append(gap);
+  }
+  for (const c of clips) {
+    const block = node("div", c.label, "clip " + c.label[0]);
+    block.style.width = width(c.duration);
+    block.title = c.url + " from " + seconds(c.start);
+    track.append(block);
+  }
+  for (const n of rows) {
+    const positions = group === "before" ? [n.frame] : n.matches;
+    for (const f of positions) {
+      const marker = selectButton(n, group, n.id, "mark");
+      marker.style.left = width(f);
+      marker.setAttribute("aria-label", n.text + " at frame " + f);
+      track.append(marker);
+    }
+  }
+}
+// Stack nearby markers vertically without changing their times.
+function separateMarkers(track) {
+  const lanes = [];
+  const step = track.clientWidth < 400 ? 36 : 40;
+  for (const marker of track.querySelectorAll(".mark")) {
+    const x = marker.offsetLeft;
+    let lane = 0;
+    while (lanes[lane]?.some(pos => Math.abs(pos - x) < step)) lane++;
+    (lanes[lane] ??= []).push(x);
+    marker.style[track.id === "before" ? "bottom" : "top"] = (6 + lane * step) + "px";
+  }
+  track.style.minHeight = (Math.max(0, lanes.length - 1) * step + 64) + "px";
+}
+window.addEventListener("resize", () => {
+  separateMarkers($("before"));
+  separateMarkers($("after"));
+});
+function drawPaths(rows, span) {
+  $("paths").replaceChildren();
+  for (const n of [...rows].sort((a,b) => Number(a.id === selected) - Number(b.id === selected))) {
+    const x = n.frame * 1000 / span;
+    for (const frame of n.matches.length ? n.matches : [null]) {
+      const y = frame * 1000 / span;
+      const path = document.createElementNS("http://www.w3.org/2000/svg","path");
+      path.setAttribute("d", frame === null ? "M"+x+" 0v48" :
+        "M"+x+" 0 C"+x+" 65 "+y+" 35 "+y+" 100");
+      path.classList.toggle("active", n.id === selected);
+      path.classList.toggle("lost", frame === null);
+      $("paths").append(path);
+    }
+  }
+}
+function render() {
+  const gap = Number($("offset").value);
+  const cut = example.slice();
+  if ($("cut").value === "restore") cut.push(clip("C"));
+  if ($("cut").value === "repeat") cut.push(clip("A1"));
+  const original = layout(oldCut), revised = layout(cut, gap);
+  const end = gap + cut.length * fps, span = Math.max(96, end);
+  const rows = notes.map(n => mapNote(n, original, revised));
+  $("length").textContent = seconds(end) + " · " + end + " frames";
+  $("frames").textContent = gap + " f";
+  $("offset").setAttribute("aria-valuetext", gap + " frames");
+  $("ruler").replaceChildren();
+  $("ruler").style.setProperty("--unit", 600 / span + "%");
+  for (let f = 0; f <= span; f += fps) {
+    const tick = node("span", f / fps + "s");
+    tick.style.left = f / span * 100 + "%";
+    $("ruler").append(tick);
+  }
+  drawTrack("before", original, rows, span);
+  drawTrack("after", revised, rows, span);
+  separateMarkers($("before"));
+  separateMarkers($("after"));
+  drawPaths(rows, span);
+  const n = rows.find(row => row.id === selected);
+  const single = n.status === "mapped";
+  $("id").textContent = "Note " + n.id + (n.url ? " · " + n.url : "");
+  $("note").textContent = n.text;
+  $("oldTime").textContent = seconds(n.frame);
+  $("newTime").textContent = single ? seconds(n.matches[0]) : n.matches.length ? "2 times" : "None";
+  const reasons = {
+    mapped:"Source " + rational(n.sourceFrame || 0) + " s maps to " + rational(n.matches[0] || 0) + " s in the revised cut.",
+    ambiguous:"Two matches at " + n.matches.map(seconds).join(" and ") + ". Omitted from export.",
+    deleted_or_unresolved:"The revised cut has no matching source range. Kept in the receipt only.",
+    old_gap_or_outside:"The note is outside the original cut. Kept in the receipt only."
+  };
+  $("reason").textContent = n.id + " · " + reasons[n.status];
+  $("less").disabled = n.frame === 0;
+  $("more").disabled = n.frame === 96;
+  $("rows").replaceChildren();
+  for (const row of rows) {
+    const button = selectButton(row, "rows", "", "receipt");
+    const match = row.status === "mapped";
+    const label = {mapped:"Mapped",ambiguous:"Ambiguous",old_gap_or_outside:"Outside",deleted_or_unresolved:"Unresolved"}[row.status];
+    button.append(node("code",row.id),node("span",row.text),
+      node("span",match ? seconds(row.matches[0]) : "Omitted","times"),node("span",label,"flag" + (match ? "" : " miss")));
+    button.title = row.status;
+    $("rows").append(button);
+  }
+  const mapped = rows.filter(row => row.status === "mapped");
+  $("summary").textContent = mapped.length + " mapped · " + (rows.length - mapped.length) + " unresolved";
+  exportMarkers(mapped);
+}
+function move(delta) {
+  const note = notes.find(n => n.id === selected);
+  note.frame = Math.max(0, Math.min(96, note.frame + delta));
+  render();
+}
+$("less").onclick = () => move(-6);
+$("more").onclick = () => move(6);
+$("offset").oninput = render;
+$("cut").onchange = render;
+function reset() {
+  notes = [
+    {id:"n1",frame:12,text:"Check lighting"},
+    {id:"n2",frame:36,text:"Trim pause"},
+    {id:"n3",frame:84,text:"Review removed shot"}
+  ];
+  selected = "n1";
+  $("cut").value = "example";
+  $("offset").value = 0;
+  document.querySelector("details").open = false;
+  render();
+}
+$("reset").onclick = reset;
+reset();
+</script>
+</html>

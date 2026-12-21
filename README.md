@@ -41,6 +41,8 @@ Splice parses its supported OTIO JSON subset directly. Related projects include 
 
 MIT licensed; see LICENSE.
 
+**[Move notes between cuts](https://project-demos.alx21.chatgpt.site/splice/)** · [Demo source](https://github.com/agammann/splice/blob/main/docs/try-it.html)
+
 
 
 

@@ -348,12 +348,13 @@ function render() {
     const match = row.status === "mapped";
     const label = {mapped:"Mapped",ambiguous:"Ambiguous",old_gap_or_outside:"Outside",deleted_or_unresolved:"Unresolved"}[row.status];
     button.append(node("code",row.id),node("span",row.text),
-      node("span",match ? seconds(row.matches[0]) : "Omitted","times"),node("span",label,"flag" + (match ? "" : " miss")));
+      node("span",match ? seconds(row.matches[0]) : row.status === "ambiguous" ? row.matches.length + " matches" : "Omitted","times"),node("span",label,"flag" + (match ? "" : " miss")));
     button.title = row.status;
     $("rows").append(button);
   }
   const mapped = rows.filter(row => row.status === "mapped");
-  $("summary").textContent = mapped.length + " mapped · " + (rows.length - mapped.length) + " unresolved";
+  const ambiguous = rows.filter(row => row.status === "ambiguous").length;
+  $("summary").textContent = mapped.length + " mapped · " + ambiguous + " ambiguous · " + (rows.length - mapped.length - ambiguous) + " unresolved";
   exportMarkers(mapped);
 }
 function move(delta) {

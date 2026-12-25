@@ -124,6 +124,7 @@ footer{border-top:1px solid var(--line);flex-wrap:wrap;padding:18px 0}
    <option value="example">Example cut</option>
    <option value="restore">Restore shot C</option>
    <option value="repeat">Repeat A1</option>
+   <option value="custom">Custom cut</option>
   </select></label>
  </div>
  <section class="work" aria-label="Compare cuts">
@@ -140,6 +141,12 @@ footer{border-top:1px solid var(--line);flex-wrap:wrap;padding:18px 0}
     <output id="frames" for="offset"></output>
    </div>
   </div>
+  <fieldset id="customCut" hidden style="margin:.7rem"><legend>Custom cut · select each one-second source range</legend>
+     <label>1 <select aria-label="First clip" id="clip1"></select></label>
+     <label>2 <select aria-label="Second clip" id="clip2"></select></label>
+     <label>3 <select aria-label="Third clip" id="clip3"></select></label>
+     <label>4 <select aria-label="Fourth clip" id="clip4"></select></label>
+  </fieldset>
   <div class="detail">
    <div><div class="label" id="id"></div><h2 id="note"></h2></div>
    <div class="facts">
@@ -297,7 +304,9 @@ function drawPaths(rows, span) {
 }
 function render() {
   const gap = Number($("offset").value);
-  const cut = example.slice();
+  const custom=$("cut").value==='custom';
+  $("customCut").hidden=!custom;
+  const cut = custom ? [1,2,3,4].map(i=>$("clip"+i).value).filter(Boolean).map(label=>clip(label,label==='A2'?24:0)) : example.slice();
   if ($("cut").value === "restore") cut.push(clip("C"));
   if ($("cut").value === "repeat") cut.push(clip("A1"));
   const original = layout(oldCut), revised = layout(cut, gap);
@@ -323,10 +332,10 @@ function render() {
   $("id").textContent = "Note " + n.id + (n.url ? " · " + n.url : "");
   $("note").textContent = n.text;
   $("oldTime").textContent = seconds(n.frame);
-  $("newTime").textContent = single ? seconds(n.matches[0]) : n.matches.length ? "2 times" : "None";
+  $("newTime").textContent = single ? seconds(n.matches[0]) : n.matches.length ? n.matches.length + " times" : "None";
   const reasons = {
     mapped:"Source " + rational(n.sourceFrame || 0) + " s maps to " + rational(n.matches[0] || 0) + " s in the revised cut.",
-    ambiguous:"Two matches at " + n.matches.map(seconds).join(" and ") + ". Omitted from export.",
+    ambiguous:n.matches.length+" matches at " + n.matches.map(seconds).join(", ") + ". Omitted from export.",
     deleted_or_unresolved:"The revised cut has no matching source range. Kept in the receipt only.",
     old_gap_or_outside:"The note is outside the original cut. Kept in the receipt only."
   };
@@ -356,6 +365,10 @@ $("less").onclick = () => move(-6);
 $("more").onclick = () => move(6);
 $("offset").oninput = render;
 $("cut").onchange = render;
+for (let i=1;i<=4;i++) {
+  const select=$("clip"+i); ['','A1','A2','B','C'].forEach(label=>select.add(new Option(label||'Omit',label)));
+  select.onchange=render;
+}
 function reset() {
   notes = [
     {id:"n1",frame:12,text:"Check lighting"},
@@ -364,6 +377,7 @@ function reset() {
   ];
   selected = "n1";
   $("cut").value = "example";
+  ["B","A2","A1", ""].forEach((label,i)=>$("clip"+(i+1)).value=label);
   $("offset").value = 0;
   document.querySelector("details").open = false;
   render();

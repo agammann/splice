@@ -245,13 +245,13 @@ function selectButton(n, group, text, style) {
   };
   return button;
 }
-function drawTrack(group, clips, rows, span) {
+function drawTrack(group, clips, rows, span, leadingGap = 0) {
   const track = $(group);
   track.replaceChildren();
   const width = frame => frame / span * 100 + "%";
-  if (clips[0].pos) {
+  if (leadingGap) {
     const gap = node("div", "", "gap");
-    gap.style.width = width(clips[0].pos);
+    gap.style.width = width(leadingGap);
     track.append(gap);
   }
   for (const c of clips) {
@@ -323,7 +323,7 @@ function render() {
     $("ruler").append(tick);
   }
   drawTrack("before", original, rows, span);
-  drawTrack("after", revised, rows, span);
+  drawTrack("after", revised, rows, span, gap);
   separateMarkers($("before"));
   separateMarkers($("after"));
   drawPaths(rows, span);

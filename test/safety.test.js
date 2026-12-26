@@ -1,5 +1,13 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
-const root=path.resolve(__dirname,'..'); function fixture(){let d=fs.mkdtempSync(path.join(os.tmpdir(),'splice-safety-'));for(let f of ['old.otio','new.otio','notes.csv'])fs.copyFileSync(path.join(root,'examples',f),path.join(d,f));return d} function cli(d,script,args){return spawnSync(process.execPath,[path.join(root,script),...args],{cwd:d,encoding:'utf8'})} const inputs=['old.otio','new.otio','notes.csv'];
+const {test,after}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
+const root = path.resolve(__dirname, '..');
+const inputs = ['old.otio', 'new.otio', 'notes.csv'];
+function fixture() {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'splice-safety-'));
+  after(() => fs.rmSync(d, {recursive: true, force: true}));
+  for (const f of inputs) fs.copyFileSync(path.join(root, 'examples', f), path.join(d, f));
+  return d;
+}
+function cli(d,script,args){return spawnSync(process.execPath,[path.join(root,script),...args],{cwd:d,encoding:'utf8'})}
 test('receipt cannot overwrite any input or existing output',()=>{for(let name of [...inputs,'existing']){let d=fixture();if(name==='existing')fs.writeFileSync(path.join(d,name),'original');let before=fs.readFileSync(path.join(d,name));let r=cli(d,'splice.js',[...inputs,name]);assert.notEqual(r.status,0);assert.deepEqual(fs.readFileSync(path.join(d,name)),before)}});
 test('EDL output cannot collide with inputs, receipt, or existing file',()=>{for(let target of [...inputs,'receipt.csv','existing']){let d=fixture();if(target==='existing')fs.writeFileSync(path.join(d,target),'original');let before=target==='receipt.csv'?null:fs.readFileSync(path.join(d,target));let r=cli(d,'edl.js',[...inputs,'receipt.csv',target==='receipt.csv'?'./receipt.csv':target,'24','0']);assert.notEqual(r.status,0);assert.equal(fs.existsSync(path.join(d,'receipt.csv')),false);if(before)assert.deepEqual(fs.readFileSync(path.join(d,target)),before)}});
 test('invalid EDL fails before either output is created',()=>{let d=fixture();fs.writeFileSync(path.join(d,'notes.csv'),'id,seconds,text\na,0.01,off frame\n');let r=cli(d,'edl.js',[...inputs,'receipt.csv','markers.edl','24','0']);assert.notEqual(r.status,0);assert.match(r.stderr,/frame aligned/);assert.equal(fs.existsSync(path.join(d,'receipt.csv')),false);assert.equal(fs.existsSync(path.join(d,'markers.edl')),false)});
@@ -17,6 +25,21 @@ test('both saves count only note rows and report success once', () => {
     assert.match(saved.stdout, /receipt.csv.*2 mapped, 1 unresolved/);
     assert.equal(cli(d, script, args).stdout, '');
   }
+});
+
+test('both CLIs preserve padded seconds and export the same example markers', () => {
+  const d = fixture();
+  const example = name => fs.readFileSync(path.join(root, 'examples', name), 'utf8');
+  fs.writeFileSync(path.join(d, 'notes.csv'), example('notes.csv').replace('0.5', '00.5'));
+  const expected = example('example.receipt.csv').replace('"0.5"', '"00.5"');
+  for (const script of ['splice.js', 'edl.js']) {
+    const args = [...inputs, script + '.csv'];
+    if (script === 'edl.js') args.push('markers.edl', '24', '86400');
+    const result = cli(d, script, args);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.readFileSync(path.join(d, script + '.csv'), 'utf8'), expected);
+  }
+  assert.equal(fs.readFileSync(path.join(d, 'markers.edl'), 'utf8'), example('markers.edl'));
 });
 
 test('both CLIs list ambiguous times and keep exact receipt candidates', () => {

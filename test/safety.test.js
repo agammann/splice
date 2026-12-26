@@ -42,6 +42,32 @@ test('both CLIs preserve padded seconds and export the same example markers', ()
   assert.equal(fs.readFileSync(path.join(d, 'markers.edl'), 'utf8'), example('markers.edl'));
 });
 
+test('a disabled revised clip leaves its note unresolved and out of the EDL', () => {
+  const d = fixture();
+  const file = path.join(d, 'new.otio');
+  const cut = JSON.parse(fs.readFileSync(file, 'utf8'));
+  cut.tracks.children[0].children.at(-1).enabled = false;
+  fs.writeFileSync(file, JSON.stringify(cut));
+  const result = cli(d, 'edl.js', [...inputs, 'receipt.csv', 'markers.edl', '24', '86400']);
+  assert.equal(result.status, 0, result.stderr);
+  const receipt = fs.readFileSync(path.join(d, 'receipt.csv'), 'utf8');
+  assert.match(receipt, /"n1".*"deleted_or_unresolved","shot-a\.mov","1\/2","",""/);
+  const edl = fs.readFileSync(path.join(d, 'markers.edl'), 'utf8');
+  assert.doesNotMatch(edl, /n1:/);
+  assert.deepEqual(require('../edl').parseEdl(edl, 24), [86436]);
+});
+
+test('blank START_FRAME fails before either output is created', () => {
+  for (const start of ['', ' \t ']) {
+    const d = fixture();
+    const result = cli(d, 'edl.js', [...inputs, 'receipt.csv', 'markers.edl', '24', start]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /START_FRAME/);
+    assert.equal(fs.existsSync(path.join(d, 'receipt.csv')), false);
+    assert.equal(fs.existsSync(path.join(d, 'markers.edl')), false);
+  }
+});
+
 test('both CLIs list ambiguous times and keep exact receipt candidates', () => {
   for (const script of ['splice.js', 'edl.js']) {
     const d = fixture();

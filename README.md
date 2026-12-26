@@ -25,6 +25,8 @@ node edl.js examples/old.otio examples/new.otio examples/notes.csv edl-receipt.c
 node --test
 ```
 
+The EDL command requires a nonblank `START_FRAME`. Pass `0` for a timeline that starts at 00:00:00:00.
+
 Choose unused output names for each run. The EDL command validates both outputs before creating them and cleans up its new files if creation fails. Input notes use UTF-8 CSV columns `id,seconds,text`, unique IDs, and nonnegative decimal seconds measured from timeline start. The notes and timelines accept an optional leading UTF-8 BOM.
 
 The `old_seconds` column keeps the original decimal text. Source seconds, new seconds and candidates use exact rational seconds (`numerator/denominator`). Clip ranges are half-open, so a cut boundary belongs to the following clip. `mapped` means one matching source range. `ambiguous` includes all candidates. `deleted_or_unresolved` means there was no match, and `old_gap_or_outside` means the original time did not identify a clip. After saving, both commands print unresolved IDs and reasons on stderr.
@@ -32,6 +34,8 @@ The `old_seconds` column keeps the original decimal text. Source seconds, new se
 Receipt cells that begin with a tab, carriage return, newline, or a formula marker (`=`, `+`, `-`, or `@`, including after whitespace) are prefixed with an apostrophe to reduce spreadsheet formula interpretation. This changes those values in the CSV; the rows returned by the library and the marker EDL retain the original values. Spreadsheet behavior varies by application and import method.
 
 ## Supported subset and limits
+
+In either cut, Splice treats a `Clip.1` or `Clip.2` with `"enabled": false` as a gap for matching. Its duration still counts, so later markers keep their positions. Notes on a disabled original clip get `old_gap_or_outside`. Disabled revised clips contribute no candidates. Clips with `"enabled": true` or no flag match as usual. All clips still need valid ranges and media references. Splice rejects disabled tracks and stacks in either cut.
 
 Only one flat video track, explicit clip and gap source ranges, and external media references with identical `target_url` strings are supported. When a clip has a media reference map, Splice reads the entry selected by `active_media_reference_key`. Earlier single-reference inputs remain supported. Track or stack trims, effects or retiming, transitions, nested compositions and multiple tracks are outside the supported subset. Renames, proxy substitutions, duplicate filenames and shifted source origins require manual reconciliation. Frame rates are interpreted as decimal rational values in OTIO JSON. Drop-frame timecode, precision beyond JSON's numeric representation and note ranges are unsupported. [OpenTimelineIO Clip reference handling](https://github.com/AcademySoftwareFoundation/OpenTimelineIO/blob/v0.18.1/src/opentimelineio/clip.cpp)
 

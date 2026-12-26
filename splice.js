@@ -165,7 +165,7 @@ function build(oldPath,newPath,notePath) {
   for (const row of rows) {
     if (row.length !== 3 || !row[0] || seen.has(row[0])) throw Error('each note needs a unique id and 3 columns');
     seen.add(row[0]);
-    if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(row[1])) throw Error('invalid note seconds');
+    if (!/^\d+(?:\.\d+)?$/.test(row[1])) throw Error('invalid note seconds');
     const t = parseDecimal(row[1]);
     const clip = old.find(item => {
       if (cmp(t, item.pos) < 0) return false;

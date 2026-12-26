@@ -84,6 +84,7 @@ if (require.main === module) {
       throw Error('usage: node edl.js OLD.otio NEW.otio NOTES.csv RECEIPT.csv MARKERS.edl FPS START_FRAME');
     }
     const [oldCut, newCut, notes, receipt, edl, fps, start] = process.argv.slice(2);
+    if (!start.trim()) throw Error('START_FRAME must not be blank');
     const splice = require('./splice');
     const rows = splice.build(oldCut, newCut, notes);
     const content = exportEdl(rows, Number(fps), Number(start));

@@ -40,6 +40,30 @@ test('small decimal OTIO times retain exact source seconds', () => {
   assert.deepEqual(rows[1].slice(5,7), ['1/240000000', '0/1']);
 });
 
+test('disabled Clip.1 ranges keep their duration in both cuts without matching', () => {
+  const on = {...clip('a', 0, 24), OTIO_SCHEMA: 'Clip.1', enabled: true};
+  const off = {...on, enabled: false};
+  const rows = run(...setup([off, on], [off, off, on], 'id,seconds,text\nx,0.5,hidden\ny,1,boundary\n'));
+  assert.deepEqual(rows[1].slice(3), ['old_gap_or_outside', '', '', '', '']);
+  assert.deepEqual(rows[2].slice(3), ['mapped', 'a', '0/1', '2/1', '2/1']);
+});
+
+test('disabled tracks and stacks are rejected in either cut', () => {
+  const cut = [clip('a', 0, 24)];
+  for (const side of [0, 1]) {
+    for (const level of ['track', 'stack']) {
+      const args = setup(cut, cut, 'id,seconds,text\nx,0.5,note\n');
+      const timeline = JSON.parse(fs.readFileSync(args[side], 'utf8'));
+      const stack = timeline.tracks;
+      const target = level === 'track' ? stack.children[0] : stack;
+      target.enabled = false;
+      fs.writeFileSync(args[side], JSON.stringify(timeline));
+      assert.throws(() => run(...args), /disabled.*(track|stack)/);
+      assert.equal(fs.existsSync(args[3]), false);
+    }
+  }
+});
+
 test('uses the active OTIO media reference and supports legacy references', () => {
   const modern = clip('unused-edit-name', 0, 24);
   modern.media_references = {

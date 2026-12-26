@@ -87,6 +87,7 @@ function timeline(path) {
   const tracks = root.tracks?.children;
   if (!Array.isArray(tracks) || tracks.length !== 1 || tracks[0].kind !== 'Video') throw Error('only one video track is supported');
   const track = tracks[0];
+  if (track.enabled === false || root.tracks.enabled === false) throw Error('disabled tracks and stacks unsupported');
   if (track.source_range != null || root.tracks.source_range != null) throw Error('track and stack trims unsupported');
   if (track.effects?.length || root.tracks.effects?.length) throw Error('track effects unsupported');
   let pos = rat(0);
@@ -99,7 +100,8 @@ function timeline(path) {
     const start = time(range.start_time), duration = time(range.duration);
     if (cmp(start, rat(0)) < 0 || cmp(duration, rat(0)) <= 0) throw Error('invalid source range');
     if (item.OTIO_SCHEMA.startsWith('Clip.')) {
-      clips.push({id: externalMediaUrl(item), start, end: add(start, duration), pos});
+      const id = externalMediaUrl(item);
+      if (item.enabled !== false) clips.push({id, start, end: add(start, duration), pos});
     }
     pos = add(pos, duration);
   }
